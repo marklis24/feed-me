@@ -265,8 +265,12 @@ function Hands({ pose, skin }: { pose: BabyPose; skin: string }) {
   );
 }
 
-function BabyArt({ pose, color }: { pose: BabyPose; color: string }) {
-  const skin = SKIN[pose];
+const FADED_SKIN = '#E8E0D9';
+const FADED_ONESIE = '#C9C0B8';
+
+function BabyArt({ pose, color, faded }: { pose: BabyPose; color: string; faded?: boolean }) {
+  const skin = faded ? FADED_SKIN : SKIN[pose];
+  if (faded) color = FADED_ONESIE;
   const blush = pose === 'tantrum' || pose === 'rage' ? '#FF6B6B' : pose === 'sad' ? '#E8C4B4' : '#FFA8A8';
   const blushR = pose === 'tantrum' || pose === 'rage' ? 13 : 9;
   return (
@@ -294,7 +298,7 @@ function BabyArt({ pose, color }: { pose: BabyPose; color: string }) {
   );
 }
 
-function useReduceMotion(): boolean {
+export function useReduceMotion(): boolean {
   const [reduce, setReduce] = useState(false);
   useEffect(() => {
     AccessibilityInfo.isReduceMotionEnabled().then(setReduce).catch(() => {});
@@ -305,14 +309,25 @@ function useReduceMotion(): boolean {
 }
 
 /** Calm babies breathe slowly; angry ones shake. Stops when the user asked the OS for less motion. */
-export function Baby({ pose, color = '#8EC5FF', size = 72 }: { pose: BabyPose; color?: string; size?: number }) {
+/** `faded`: the deadline passed. Grey, half transparent and still, so it reads as history. */
+export function Baby({
+  pose,
+  color = '#8EC5FF',
+  size = 72,
+  faded = false,
+}: {
+  pose: BabyPose;
+  color?: string;
+  size?: number;
+  faded?: boolean;
+}) {
   const reduce = useReduceMotion();
   const t = useRef(new Animated.Value(0)).current;
   const shaky = pose === 'tantrum' || pose === 'rage';
 
   useEffect(() => {
     t.setValue(0);
-    if (reduce) return;
+    if (reduce || faded) return;
     const period = pose === 'rage' ? 90 : pose === 'tantrum' ? 140 : pose === 'crying' ? 600 : pose === 'asleep' ? 2400 : 1400;
     const anim = Animated.loop(
       Animated.sequence([
@@ -322,7 +337,7 @@ export function Baby({ pose, color = '#8EC5FF', size = 72 }: { pose: BabyPose; c
     );
     anim.start();
     return () => anim.stop();
-  }, [pose, reduce, t]);
+  }, [pose, reduce, faded, t]);
 
   const transform = shaky
     ? [{ translateX: t.interpolate({ inputRange: [0, 1], outputRange: [-size * 0.03, size * 0.03] }) }]
@@ -331,8 +346,8 @@ export function Baby({ pose, color = '#8EC5FF', size = 72 }: { pose: BabyPose; c
       : [{ scale: t.interpolate({ inputRange: [0, 1], outputRange: [1, 1.035] }) }];
 
   return (
-    <Animated.View style={{ width: size, height: size, transform }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <BabyArt pose={pose} color={color} />
+    <Animated.View style={{ width: size, height: size, transform, opacity: faded ? 0.55 : 1 }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <BabyArt pose={pose} color={color} faded={faded} />
     </Animated.View>
   );
 }

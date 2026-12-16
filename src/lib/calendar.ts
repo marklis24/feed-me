@@ -1,12 +1,18 @@
 import { isHandedIn } from './mood';
 import type { Task } from './types';
 
+/** The deadline has passed: shown in faded colours. */
+export function isPast(task: Task, now: number): boolean {
+  return task.dueAt <= now;
+}
+
 /**
- * One task per course: the one that matters now.
- * - The nearest task whose deadline hasn't passed and that isn't handed in yet.
- * - Otherwise, the course's most recent task, so its baby shows how it ended (asleep, raging, or sad).
+ * Per course, at most two tasks:
+ * - the current one: the nearest upcoming task not handed in yet, or else the nearest upcoming task at all
+ *   (handed in early, so its baby sleeps);
+ * - the previous one: the latest task whose deadline already passed, so you see how it ended.
  */
-export function currentPerCourse(tasks: Task[], now: number): Task[] {
+export function tasksToShow(tasks: Task[], now: number): Task[] {
   const byCourse = new Map<number, Task[]>();
   for (const t of tasks) {
     const list = byCourse.get(t.courseId) ?? [];
@@ -15,14 +21,11 @@ export function currentPerCourse(tasks: Task[], now: number): Task[] {
   }
   const out: Task[] = [];
   for (const list of byCourse.values()) {
-    const upcoming = list
-      .filter((t) => !isHandedIn(t) && t.status !== 'closed' && t.dueAt > now)
-      .sort((a, b) => a.dueAt - b.dueAt);
-    if (upcoming.length) {
-      out.push(upcoming[0]);
-      continue;
-    }
-    out.push([...list].sort((a, b) => b.dueAt - a.dueAt)[0]);
+    const upcoming = list.filter((t) => !isPast(t, now)).sort((a, b) => a.dueAt - b.dueAt);
+    const current = upcoming.find((t) => !isHandedIn(t) && t.status !== 'closed') ?? upcoming[0];
+    const previous = list.filter((t) => isPast(t, now)).sort((a, b) => b.dueAt - a.dueAt)[0];
+    if (current) out.push(current);
+    if (previous) out.push(previous);
   }
   return out.sort((a, b) => a.dueAt - b.dueAt);
 }

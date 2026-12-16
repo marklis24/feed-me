@@ -1,5 +1,5 @@
 import { Pressable, View } from 'react-native';
-import { dayKey, monthGrid, MONTHS, tasksByDay, WEEKDAYS } from '../lib/calendar';
+import { dayKey, isPast, monthGrid, MONTHS, tasksByDay, WEEKDAYS } from '../lib/calendar';
 import { moodOf } from '../lib/mood';
 import type { Task } from '../lib/types';
 import { colors, radius } from '../theme';
@@ -64,7 +64,7 @@ export function MonthCalendar({
             const list = byDay.get(day.key) ?? [];
             const isToday = day.key === today;
             const isSel = day.key === selected;
-            const angry = list.some((t) => ['tantrum', 'rage'].includes(moodOf(t, now)));
+            const angry = list.some((t) => !isPast(t, now) && moodOf(t, now) === 'tantrum');
             return (
               <Pressable
                 key={day.key}
@@ -85,7 +85,7 @@ export function MonthCalendar({
                 <T style={{ fontSize: 12, color: isToday ? colors.accent : colors.ink }}>{day.date}</T>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' }}>
                   {list.slice(0, MAX_BABIES).map((t) => (
-                    <Baby key={t.key} pose={moodOf(t, now)} color={onesieColor(t.courseId)} size={list.length > 1 ? 22 : 34} />
+                    <Baby key={t.key} pose={moodOf(t, now)} color={onesieColor(t.courseId)} size={list.length > 1 ? 22 : 34} faded={isPast(t, now)} />
                   ))}
                 </View>
                 {list.length > MAX_BABIES && <T style={{ fontSize: 10, color: colors.muted }}>+{list.length - MAX_BABIES}</T>}

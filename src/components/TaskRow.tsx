@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
+import { isPast } from '../lib/calendar';
 import { canStillSubmit, moodOf, timeLeftLabel } from '../lib/mood';
 import type { Task, TaskStatus } from '../lib/types';
 import { colors, radius } from '../theme';
@@ -15,11 +16,15 @@ const STATUS: Record<TaskStatus, { label: string; bg: string; fg: string }> = {
   closed: { label: 'נסגר', bg: '#EEE6E0', fg: colors.muted },
 };
 
+const MISSED = { label: 'לא הוגש', bg: '#EEE6E0', fg: colors.muted };
+
 function statusOf(task: Task, now: number) {
   if ((task.status === 'notsubmitted' || task.status === 'draft') && task.dueAt <= now && canStillSubmit(task, now)) {
     return { label: 'באיחור', bg: colors.dangerSoft, fg: colors.danger };
   }
-  if (task.status === 'notsubmitted' && task.dueAt <= now) return STATUS.closed;
+  if (task.status === 'closed' || (task.dueAt <= now && (task.status === 'notsubmitted' || task.status === 'draft'))) {
+    return MISSED;
+  }
   return STATUS[task.status];
 }
 
@@ -38,54 +43,65 @@ export function TaskRow({
   now,
   onHideTask,
   onHideCourse,
+  onBabyPress,
 }: {
   task: Task;
   now: number;
   onHideTask: () => void;
   onHideCourse: () => void;
+  onBabyPress: () => void;
 }) {
   const [menu, setMenu] = useState(false);
   const mood = moodOf(task, now);
   const st = statusOf(task, now);
-  const urgent = mood === 'tantrum' || mood === 'rage';
+  const past = isPast(task, now);
+  const urgent = !past && mood === 'tantrum';
   return (
     <View
       style={{
-        backgroundColor: colors.card,
+        backgroundColor: past ? '#F3EEE9' : colors.card,
         borderRadius: radius.card,
         borderWidth: urgent ? 2 : 0,
         borderColor: colors.danger,
         overflow: 'hidden',
       }}
     >
-      <Pressable
-        onPress={() => Linking.openURL(task.url)}
-        onLongPress={() => setMenu((m) => !m)}
-        accessibilityRole="link"
-        accessibilityHint="פותח את המשימה ב-Moodle. לחיצה ארוכה להסתרה."
-        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12, opacity: pressed ? 0.8 : 1 })}
-      >
-        <Baby pose={mood} color={onesieColor(task.courseId)} size={66} />
-        <View style={{ flex: 1, gap: 3 }}>
-          <T style={{ fontSize: 16 }} numberOfLines={2}>
-            {task.name}
-          </T>
-          <T style={{ color: colors.muted, fontSize: 13 }} numberOfLines={1}>
-            {task.courseName} · {dueText(task.dueAt)}
-          </T>
-          <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-            <View style={{ backgroundColor: st.bg, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 3 }}>
-              <T style={{ color: st.fg, fontSize: 12 }}>{st.label}</T>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 12 }}>
+        <Pressable onPress={onBabyPress} hitSlop={6} accessibilityLabel={`הצג את התינוק של ${task.courseName}`}>
+          <Baby pose={mood} color={onesieColor(task.courseId)} size={66} faded={past} />
+        </Pressable>
+        <Pressable
+          onPress={() => Linking.openURL(task.url)}
+          onLongPress={() => setMenu((m) => !m)}
+          accessibilityRole="link"
+          accessibilityHint="פותח את המשימה ב-Moodle. לחיצה ארוכה להסתרה."
+          style={({ pressed }) => ({ flex: 1, opacity: pressed ? 0.7 : 1 })}
+        >
+          <View style={{ gap: 3 }}>
+            <T style={{ fontSize: 16, color: past ? colors.muted : colors.ink }} numberOfLines={2}>
+              {task.name}
+            </T>
+            <T style={{ color: colors.muted, fontSize: 13 }} numberOfLines={1}>
+              {task.courseName} · {dueText(task.dueAt)}
+            </T>
+            <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+              <View style={{ backgroundColor: st.bg, borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 3 }}>
+                <T style={{ color: st.fg, fontSize: 12 }}>{st.label}</T>
+              </View>
+              {past ? (
+                <T style={{ fontSize: 13, color: colors.muted }}>המועד חלף</T>
+              ) : (
+                mood !== 'asleep' && (
+                  <T style={{ fontSize: 13, color: urgent ? colors.danger : colors.ink }}>{timeLeftLabel(task.dueAt, now)}</T>
+                )
+              )}
             </View>
-            {mood !== 'asleep' && mood !== 'sad' && (
-              <T style={{ fontSize: 13, color: urgent ? colors.danger : colors.ink }}>{timeLeftLabel(task.dueAt, now)}</T>
-            )}
           </View>
-        </View>
+        </Pressable>
         <Pressable onPress={() => setMenu((m) => !m)} hitSlop={10} accessibilityLabel="אפשרויות">
           <T style={{ fontSize: 20, color: colors.muted, paddingHorizontal: 4 }}>⋯</T>
         </Pressable>
-      </Pressable>
+      </View>
       {menu && (
         <View style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: colors.line }}>
           <Pressable onPress={onHideTask} style={{ flex: 1, padding: 12, alignItems: 'center' }}>

@@ -1,4 +1,4 @@
-import { currentPerCourse, dayKey, monthGrid, tasksByDay } from './calendar';
+import { tasksToShow, dayKey, monthGrid, tasksByDay } from './calendar';
 import type { Task } from './types';
 
 const H = 3600_000;
@@ -15,22 +15,26 @@ const t = (key: string, courseId: number, hours: number, status: Task['status'] 
   url: '',
 });
 
-describe('currentPerCourse', () => {
-  it('picks the nearest upcoming unsubmitted task of each course', () => {
+describe('tasksToShow', () => {
+  it('shows the next unsubmitted task and the one right before it', () => {
     const tasks = [
       t('old-graded', 1, -200, 'graded'),
-      t('past-missed', 1, -48),
+      t('last-week', 1, -48),
       t('next', 1, 30),
       t('after', 1, 200),
       t('submitted-early', 2, 50, 'submitted'),
       t('next2', 2, 120),
     ];
-    expect(currentPerCourse(tasks, NOW).map((x) => x.key)).toEqual(['next', 'next2']);
+    expect(tasksToShow(tasks, NOW).map((x) => x.key)).toEqual(['last-week', 'next', 'next2']);
   });
 
-  it('falls back to the latest task when nothing is upcoming', () => {
+  it('uses an early hand-in as current when nothing else is upcoming', () => {
     const tasks = [t('a', 3, -100, 'graded'), t('b', 3, -10, 'submitted'), t('c', 3, 40, 'submitted')];
-    expect(currentPerCourse(tasks, NOW).map((x) => x.key)).toEqual(['c']);
+    expect(tasksToShow(tasks, NOW).map((x) => x.key)).toEqual(['b', 'c']);
+  });
+
+  it('shows only the last past task when the course is over', () => {
+    expect(tasksToShow([t('a', 4, -100), t('b', 4, -10, 'submitted')], NOW).map((x) => x.key)).toEqual(['b']);
   });
 });
 
