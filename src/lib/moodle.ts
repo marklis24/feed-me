@@ -109,6 +109,24 @@ interface QuizAttempts {
   attempts: { state: string }[];
 }
 
+/**
+ * TAU course names look like "0366201001 - מבוא להסתברות0366201001 - Introduction to Probability Theory":
+ * keep only the Hebrew name. The code is used to find where the English half starts, since some
+ * names end in a digit ("... רגילות 1" + "0366210301").
+ */
+export function cleanCourseName(raw: string): string {
+  const m = raw.match(/^\s*(\d{5,})\s*-\s*(.*)$/s);
+  let name = raw;
+  if (m) {
+    const [, code, rest] = m;
+    const again = rest.indexOf(code);
+    name = again >= 0 ? rest.slice(0, again) : rest;
+  }
+  // No code to split on: drop a trailing Latin part if a Hebrew part exists.
+  if (/[\u0590-\u05FF]/.test(name)) name = name.replace(/\s*[-–|]?\s*[A-Za-z][^\u0590-\u05FF]*$/, '');
+  return name.trim() || raw.trim();
+}
+
 export async function verifyToken(client: MoodleClient): Promise<SiteInfo> {
   return client.call<SiteInfo>('core_webservice_get_site_info');
 }
@@ -158,7 +176,7 @@ async function fetchAssignments(client: MoodleClient, baseUrl: string, now: numb
       kind: 'assign',
       name: a.name,
       courseId: c.id,
-      courseName: c.shortname || c.fullname,
+      courseName: cleanCourseName(c.fullname || c.shortname),
       dueAt,
       cutoffAt,
       status: assignStatus(s, closed),
@@ -209,13 +227,14 @@ export async function fetchTasks(client: MoodleClient, now = Date.now(), baseUrl
         if (err instanceof MoodleError && err.isAuth) throw err;
       }
     }
-    if (e.action && !e.action.actionable && status === 'notsubmitted') status = 'closed';
+    // Not actionable before the deadline just means "not open yet"; after it, the chance is gone.
+    if (e.action && !e.action.actionable && status === 'notsubmitted' && e.timesort * 1000 <= now) status = 'closed';
     return {
       key: e.modulename && e.instance ? `${kind}:${e.instance}` : `event:${e.id}`,
       kind,
       name: e.name,
       courseId: e.course?.id ?? 0,
-      courseName: e.course?.shortname || e.course?.fullname || '',
+      courseName: cleanCourseName(e.course?.fullname || e.course?.shortname || ''),
       dueAt: e.timesort * 1000,
       cutoffAt: null,
       status,

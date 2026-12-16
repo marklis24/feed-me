@@ -24,7 +24,10 @@ const SKIN: Record<BabyPose, string> = {
 /** Pastel onesie per course, so the same course always gets the same baby. */
 const ONESIES = ['#8EC5FF', '#FFB3C7', '#B8E986', '#FFD580', '#C7B3FF', '#7FDBDA', '#FFA987', '#A0C4FF'];
 export function onesieColor(courseId: number): string {
-  return ONESIES[Math.abs(courseId * 2654435761) % ONESIES.length];
+  // FNV-1a over the digits: TAU course ids share their last digits, so a plain modulo repeats colours.
+  let h = 0x811c9dc5;
+  for (const ch of String(courseId)) h = Math.imul(h ^ ch.charCodeAt(0), 0x01000193);
+  return ONESIES[(h >>> 0) % ONESIES.length];
 }
 
 function Eyes({ pose }: { pose: BabyPose }) {

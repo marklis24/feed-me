@@ -1,4 +1,4 @@
-import { assignStatus, encodeParams, fetchTasks, mergeWithPrevious, MoodleClient, MoodleError } from './moodle';
+import { assignStatus, cleanCourseName, encodeParams, fetchTasks, mergeWithPrevious, MoodleClient, MoodleError } from './moodle';
 import type { Task } from './types';
 
 const NOW = Date.UTC(2026, 11, 16, 12);
@@ -94,7 +94,7 @@ describe('fetchTasks', () => {
         kind: 'assign',
         name: 'תרגיל 3',
         courseId: 7,
-        courseName: 'אינפי 1',
+        courseName: 'חדו"א 1',
         dueAt: S(NOW + 3 * DAY) * 1000,
         cutoffAt: S(NOW + 4 * DAY) * 1000,
         status: 'draft',
@@ -105,7 +105,7 @@ describe('fetchTasks', () => {
         kind: 'quiz',
         name: 'בוחן 2',
         courseId: 8,
-        courseName: 'פיז',
+        courseName: 'פיזיקה',
         dueAt: S(NOW + DAY) * 1000,
         cutoffAt: null,
         status: 'done',
@@ -130,5 +130,18 @@ describe('mergeWithPrevious', () => {
     };
     expect(mergeWithPrevious([], [quiz], NOW)).toEqual([{ ...quiz, status: 'done' }]);
     expect(mergeWithPrevious([quiz], [quiz], NOW)).toEqual([quiz]);
+  });
+});
+
+describe('cleanCourseName', () => {
+  it.each([
+    ['0366201001 - מבוא להסתברות0366201001 - Introduction to Probability Theory', 'מבוא להסתברות'],
+    ['0366210301 - משוואות דיפרנציאליות רגילות 10366210301 - Ordinary Differential Equations 1', 'משוואות דיפרנציאליות רגילות 1'],
+    ['0609101301 - מהי יהדות? מבוא למחשבת ישראל לדורותיה0609101301 - What is Judaism?', 'מהי יהדות? מבוא למחשבת ישראל לדורותיה'],
+    ['0368216001 - אלגוריתמים', 'אלגוריתמים'],
+    ['אלגברה לינארית - Linear Algebra', 'אלגברה לינארית'],
+    ['Algorithms', 'Algorithms'],
+  ])('%s', (raw, clean) => {
+    expect(cleanCourseName(raw)).toBe(clean);
   });
 });

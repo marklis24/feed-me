@@ -5,10 +5,12 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Baby } from '../components/Baby';
 import { Button } from '../components/Button';
 import { FeedingOverlay } from '../components/FeedingOverlay';
+import { MonthCalendar } from '../components/MonthCalendar';
 import { T } from '../components/T';
 import { TaskRow } from '../components/TaskRow';
 import { UpdateBanner } from '../components/UpdateBanner';
-import { groupTasks, headerMood, MOOD_LABELS, moodOf } from '../lib/mood';
+import { currentPerCourse, dayKey } from '../lib/calendar';
+import { headerMood, MOOD_LABELS, moodOf } from '../lib/mood';
 import { useAppStore } from '../lib/store';
 import { colors, radius } from '../theme';
 
@@ -29,14 +31,20 @@ export default function Home() {
   const { ready, hasToken, snapshot, settings, syncing, error, sync, updateSettings, justFed, clearJustFed } = useAppStore();
   const now = useNow();
 
+  // Each course shows only its current task.
   const visible = useMemo(
     () =>
-      (snapshot?.tasks ?? []).filter(
-        (t) => !settings.hiddenTasks.includes(t.key) && !settings.hiddenCourses.includes(t.courseId),
+      currentPerCourse(
+        (snapshot?.tasks ?? []).filter(
+          (t) => !settings.hiddenTasks.includes(t.key) && !settings.hiddenCourses.includes(t.courseId),
+        ),
+        now,
       ),
-    [snapshot, settings],
+    [snapshot, settings, now],
   );
-  const groups = useMemo(() => groupTasks(visible, now), [visible, now]);
+  const [view, setView] = useState(() => ({ year: new Date().getFullYear(), month: new Date().getMonth() }));
+  const [selected, setSelected] = useState<string | null>(null);
+  const listed = selected ? visible.filter((t) => dayKey(t.dueAt) === selected) : visible;
   const mood = headerMood(visible, now);
   const pending = visible.filter((t) => !['asleep', 'sad'].includes(moodOf(t, now))).length;
 
@@ -67,7 +75,7 @@ export default function Home() {
         </View>
 
         <View style={{ backgroundColor: colors.card, borderRadius: radius.card, padding: 18, alignItems: 'center', gap: 6 }}>
-          <Baby pose={mood} size={150} color="#FFB3C7" />
+          <Baby pose={mood} size={120} color="#FFB3C7" />
           <T style={{ fontSize: 20 }}>{MOOD_LABELS[mood]}</T>
           <T style={{ color: colors.muted }}>
             {pending === 0 ? 'כל התינוקות שבעים. אין מה להגיש 🎉' : `${pending} תינוקות מחכים לאוכל`}
@@ -86,30 +94,52 @@ export default function Home() {
           </View>
         )}
 
-        {groups.map((g) => (
-          <View key={g.id} style={{ gap: 10 }}>
-            <T style={{ fontSize: 18, color: g.id === 'overdue' ? colors.danger : colors.ink, marginTop: 6 }}>
-              {g.title} · {g.tasks.length}
-            </T>
-            {g.tasks.map((t) => (
-              <TaskRow
-                key={t.key}
-                task={t}
-                now={now}
-                onHideTask={() => updateSettings({ hiddenTasks: [...settings.hiddenTasks, t.key] })}
-                onHideCourse={() => updateSettings({ hiddenCourses: [...settings.hiddenCourses, t.courseId] })}
-              />
-            ))}
-          </View>
-        ))}
+        <MonthCalendar
+          year={view.year}
+          month={view.month}
+          tasks={visible}
+          now={now}
+          selected={selected}
+          onSelect={setSelected}
+          onMonthChange={(year, month) => {
+            setView({ year, month });
+            setSelected(null);
+          }}
+        />
 
-        {snapshot && groups.length === 0 && (
-          <T style={{ textAlign: 'center', color: colors.muted, marginTop: 20 }}>אין משימות בשבועות הקרובים.</T>
-        )}
+        <View style={{ gap: 10 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 6 }}>
+            <T style={{ fontSize: 18 }}>{selected ? dayTitle(selected) : 'המשימה הנוכחית בכל קורס'}</T>
+            {selected && (
+              <Pressable onPress={() => setSelected(null)} hitSlop={8}>
+                <T style={{ color: colors.accent }}>הצג הכל</T>
+              </Pressable>
+            )}
+          </View>
+          {listed.map((t) => (
+            <TaskRow
+              key={t.key}
+              task={t}
+              now={now}
+              onHideTask={() => updateSettings({ hiddenTasks: [...settings.hiddenTasks, t.key] })}
+              onHideCourse={() => updateSettings({ hiddenCourses: [...settings.hiddenCourses, t.courseId] })}
+            />
+          ))}
+          {snapshot && listed.length === 0 && (
+            <T style={{ textAlign: 'center', color: colors.muted, marginTop: 10 }}>
+              {selected ? 'אין הגשות ביום הזה. התינוקות נחים 😌' : 'אין משימות.'}
+            </T>
+          )}
+        </View>
       </ScrollView>
       <FeedingOverlay tasks={justFed} onDone={clearJustFed} />
     </SafeAreaView>
   );
+}
+
+function dayTitle(key: string): string {
+  const [y, m, d] = key.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' });
 }
 
 const iconBtn = {
