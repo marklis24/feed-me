@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "AI-club-task-calendar",
-    "slug": "AI-club-task-calendar",
+    "name": "תאכיל אותי",
+    "slug": "feed-me",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -11,15 +11,43 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#FFF6E9",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "il.feedme.app"
     },
     "web": {
-      "favicon": "./assets/favicon.png"
-    }
+      "favicon": "./assets/favicon.png",
+      "output": "single",
+      "name": "תאכיל אותי",
+      "shortName": "תאכיל אותי",
+      "lang": "he",
+      "dir": "rtl",
+      "themeColor": "#FFB38A",
+      "backgroundColor": "#FFF6E9"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-font",
+      "expo-background-task",
+      [
+        "expo-localization",
+        {
+          "supportsRTL": true,
+          "forcesRTL": true
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#FF8A5B"
+        }
+      ]
+    ],
+    "scheme": "feedme"
   }
 }
