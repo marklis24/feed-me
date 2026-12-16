@@ -35,12 +35,15 @@ const URGENCY: Record<Mood, number> = {
   asleep: 0,
 };
 
-/** The header baby: the most urgent task that can still be handed in, or asleep when nothing is pending. */
+/**
+ * The header baby: the most urgent upcoming task, or asleep when nothing upcoming is pending.
+ * Tasks whose deadline passed are history and never drive it, even if they can still be handed in late.
+ */
 export function headerMood(tasks: Task[], now: number): Mood {
   let best: Mood = 'asleep';
   for (const t of tasks) {
+    if (t.dueAt <= now) continue;
     const m = moodOf(t, now);
-    if (m === 'sad') continue;
     if (URGENCY[m] > URGENCY[best]) best = m;
   }
   return best;

@@ -57,7 +57,8 @@ export default function Home() {
     if (keys.length) scroll.current?.scrollTo({ y: 0, animated: true });
   };
   const mood = headerMood(visible, now);
-  const pending = visible.filter((t) => !['asleep', 'sad'].includes(moodOf(t, now))).length;
+  // Only the near future matters: past tasks are history.
+  const pending = visible.filter((t) => !isPast(t, now) && moodOf(t, now) !== 'asleep').length;
 
   const row = (t: (typeof visible)[number]) => (
     <TaskRow

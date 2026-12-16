@@ -60,6 +60,9 @@ describe('headerMood', () => {
     ];
     expect(headerMood(tasks, NOW)).toBe('tantrum');
   });
+  it('ignores past tasks even when they can still be handed in late', () => {
+    expect(headerMood([task({ dueAt: NOW - 5 * H }), task({ dueAt: NOW + 2 * 24 * H })], NOW)).toBe('hungry');
+  });
   it('sleeps when everything is handed in', () => {
     expect(headerMood([task({ status: 'submitted' })], NOW)).toBe('asleep');
     expect(headerMood([], NOW)).toBe('asleep');
